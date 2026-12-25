@@ -34,6 +34,12 @@ export default function PdfViewer({
   activeProposalId,
   onSelectProposal,
   onAddRedlineProposal,
+  onToggleCommentPanel,
+  commentCount,
+  showCommentPanel,
+  onToggleRedlinePanel,
+  redlineCount,
+  showRedlinePanel,
 }) {
   const [newCommentTarget, setNewCommentTarget] = useState(null); // { pageNumber, x, y }
   const [newCommentText, setNewCommentText] = useState('');
@@ -587,6 +593,12 @@ export default function PdfViewer({
         diffReady={diffReady}
         showDiffPanel={showDiffPanel}
         onToggleDiffPanel={() => setShowDiffPanel(prev => !prev)}
+        onToggleCommentPanel={onToggleCommentPanel}
+        commentCount={commentCount}
+        showCommentPanel={showCommentPanel}
+        onToggleRedlinePanel={onToggleRedlinePanel}
+        redlineCount={redlineCount}
+        showRedlinePanel={showRedlinePanel}
       />
 
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden', position: 'relative', width: '100%' }}>

@@ -6,6 +6,7 @@ const { GetObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl: getAWSSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const pool = require('../config/db');
 const { logAudit } = require('../utils/audit');
+const { createUnlockTicket } = require('../utils/docAccess');
 
 function generateToken() {
   // 32 random bytes → 64 character hex string
@@ -124,7 +125,7 @@ async function resolveToken(req, res) {
   try {
     // 1. Find the share link
     const linkResult = await pool.query(
-      `SELECT sl.*, d.current_version_id, d.title, d.approval_status
+      `SELECT sl.*, d.current_version_id, d.title, d.approval_status, d.owner_id
        FROM share_links sl
        JOIN documents d ON d.id = sl.document_id
        WHERE sl.token = $1`,
@@ -256,6 +257,7 @@ async function resolveToken(req, res) {
       allowComments: link.allow_comments ?? true,
       approvalStatus: link.approval_status || 'Draft',
       documentId: link.document_id,
+      ownerId: link.owner_id,
       versionNumber: resolvedVersionNum,
       linkType: link.link_type,
       diff,
@@ -283,7 +285,7 @@ async function unlockProtectedLink(req, res) {
 
   try {
     const linkResult = await pool.query(
-      `SELECT sl.*, d.current_version_id, d.title
+      `SELECT sl.*, d.current_version_id, d.title, d.owner_id
        FROM share_links sl
        JOIN documents d ON d.id = sl.document_id
        WHERE sl.token = $1 AND sl.link_type = 'protected'`,
@@ -378,9 +380,12 @@ async function unlockProtectedLink(req, res) {
       title: link.title,
       allowDownload: link.allow_download,
       showWatermark: link.show_watermark,
+      allowComments: link.allow_comments ?? true,
       documentId: link.document_id,
+      ownerId: link.owner_id,
       versionNumber: resolvedVersionNum,
       linkType: 'protected',
+      unlockTicket: createUnlockTicket(link.id), // lets the socket join without the password
       diff,
       versions: versionsResult.rows.map(v => ({
         id: v.id,
@@ -455,36 +460,6 @@ async function deleteShareLink(req, res) {
   }
 }
 
-async function getLatestVersion(req, res) {
-  const { token } = req.params;
-
-  try {
-    const linkResult = await pool.query(
-      `SELECT sl.document_id, v.id as version_id, v.version_number
-       FROM share_links sl
-       JOIN documents d ON d.id = sl.document_id
-       JOIN versions v ON v.id = d.current_version_id
-       WHERE sl.token = $1`,
-      [token]
-    );
-
-    if (linkResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Link not found' });
-    }
-
-    const row = linkResult.rows[0];
-    const signedUrl = await getSignedPdfUrl(row.version_id, req);
-
-    res.json({
-      versionNumber: row.version_number,
-      signedUrl,
-    });
-  } catch (err) {
-    console.error('Get latest version error:', err);
-    res.status(500).json({ error: 'Server error while fetching latest version' });
-  }
-}
-
 async function logDownload(req, res) {
   const { token } = req.params;
   const { versionNumber } = req.body;
@@ -535,6 +510,5 @@ module.exports = {
   unlockProtectedLink,
   listShareLinks,
   deleteShareLink,
-  getLatestVersion,
   logDownload,
 };

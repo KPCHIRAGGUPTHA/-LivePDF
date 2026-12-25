@@ -2,23 +2,29 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import api from '../utils/api';
 
-export default function useSocket({ docId, linkType, currentVersion, onDocUpdated }) {
+export default function useSocket({ docId, shareToken, unlockTicket, password, currentVersion, onDocUpdated }) {
   const socketRef = useRef(null);
   const [connected, setConnected] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [viewerCount, setViewerCount] = useState(null);
 
+  // Read through a ref so a new version doesn't tear down and rebuild the socket
+  const currentVersionRef = useRef(currentVersion);
+  currentVersionRef.current = currentVersion;
+
   // Fetch latest version via REST — used on reconnect to catch missed updates
   const catchUp = useCallback(async () => {
     try {
-      const res = await api.get(`/share/${docId}/latest`);
-      if (res.data.versionNumber > currentVersion) {
+      const res = password
+        ? await api.post(`/share/${shareToken}/unlock`, { password }, { skipAuthRedirect: true })
+        : await api.get(`/share/${shareToken}`, { skipAuthRedirect: true });
+      if (res.data.versionNumber > currentVersionRef.current) {
         onDocUpdated(res.data);
       }
     } catch {
       // Silent fail — socket will retry connection anyway
     }
-  }, [docId, currentVersion, onDocUpdated]);
+  }, [shareToken, password, onDocUpdated]);
 
   useEffect(() => {
     if (!docId) return;
@@ -35,12 +41,13 @@ export default function useSocket({ docId, linkType, currentVersion, onDocUpdate
     });
 
     socketRef.current = socket;
+    let hasJoined = false;
 
     // ── Connection events ────────────────────────────────────────
     socket.on('connect', () => {
       setConnected(true);
       setReconnecting(false);
-      socket.emit('join:doc', { docId, linkType });
+      socket.emit('join:doc', { docId, shareToken, unlockTicket });
     });
 
     socket.on('disconnect', () => {
@@ -49,13 +56,6 @@ export default function useSocket({ docId, linkType, currentVersion, onDocUpdate
 
     socket.on('connect_error', () => {
       setReconnecting(true);
-    });
-
-    // On reconnect — catch up on any missed version updates
-    socket.on('reconnect', () => {
-      setConnected(true);
-      setReconnecting(false);
-      catchUp();
     });
 
     // ── Document events ──────────────────────────────────────────
@@ -68,7 +68,10 @@ export default function useSocket({ docId, linkType, currentVersion, onDocUpdate
     });
 
     socket.on('joined:doc', () => {
-      // Successfully joined the room
+      // Socket.IO v4 sockets never emit 'reconnect', so a second join means we
+      // reconnected. Catch up once back in the room, so no update falls in between.
+      if (hasJoined) catchUp();
+      hasJoined = true;
     });
 
     socket.on('error', ({ message }) => {
@@ -80,7 +83,7 @@ export default function useSocket({ docId, linkType, currentVersion, onDocUpdate
       socket.emit('leave:doc', { docId });
       socket.disconnect();
     };
-  }, [docId, catchUp, linkType, onDocUpdated]);
+  }, [docId, shareToken, unlockTicket, catchUp, onDocUpdated]);
 
   return { connected, reconnecting, viewerCount, socket: socketRef.current };
 }

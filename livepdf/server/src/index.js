@@ -24,6 +24,10 @@ const fs = require('fs');
     }
   }
 });
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET is not set. Set JWT_SECRET or JWT_SECRET_FILE before starting the server.');
+  process.exit(1);
+}
 
 const http = require('http');
 const express = require('express');
@@ -101,10 +105,14 @@ const notificationRoutes = require('./routes/notifications');
 app.use('/api/notifications', notificationRoutes);
 
 const commentRoutes = require('./routes/comments');
-app.use('/api/comments', commentRoutes);
+app.use('/api/documents/:docId/comments', commentRoutes);
+app.use('/api/comments', commentRoutes); // edit, delete and resolve by comment id
+
+const redlineRoutes = require('./routes/redlines');
+app.use('/api/documents/:docId/redlines', redlineRoutes);
 
 const approvalRoutes = require('./routes/approvals');
-app.use('/api/approvals', approvalRoutes);
+app.use('/api/documents/:docId/approval', approvalRoutes);
 
 // Health check
 app.get('/health', (req, res) => {

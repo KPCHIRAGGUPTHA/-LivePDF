@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import PasswordGate from '../components/PasswordGate';
@@ -66,7 +66,13 @@ export default function Viewer() {
   const [docOwnerId, setDocOwnerId] = useState(null);
   const [versionNumber, setVersionNumber] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
-  const [linkType, setLinkType] = useState('public');
+  const [unlockTicket, setUnlockTicket] = useState(null);
+
+  // Proves to the document endpoints that this viewer opened a valid share link
+  const shareHeaders = useMemo(() => ({
+    'X-Share-Token': token,
+    ...(unlockTicket && { 'X-Unlock-Ticket': unlockTicket }),
+  }), [token, unlockTicket]);
 
   const fetchVersionUrl = async (versionNum) => {
     try {
@@ -116,7 +122,6 @@ export default function Viewer() {
         setDocId(res.data.documentId);
         setDocOwnerId(res.data.ownerId || null);
         setVersionNumber(res.data.versionNumber);
-        setLinkType(res.data.linkType || 'public');
         if (res.data.versions && res.data.versions.length > 0) {
           setVersionA(res.data.versions[0].versionNumber);
         }
@@ -209,7 +214,9 @@ export default function Viewer() {
 
   const { connected, reconnecting, viewerCount, socket } = useSocket({
     docId,
-    linkType,
+    shareToken: token,
+    unlockTicket,
+    password: unlockedPassword,
     currentVersion: versionNumber,
     onDocUpdated: handleDocUpdated,
   });
@@ -217,7 +224,7 @@ export default function Viewer() {
   const fetchComments = useCallback(async (dId) => {
     if (!dId) return;
     try {
-      const res = await api.get(`/documents/${dId}/comments`, { skipAuthRedirect: true });
+      const res = await api.get(`/documents/${dId}/comments`, { skipAuthRedirect: true, headers: shareHeaders });
       setActiveThreads(res.data.activeThreads || []);
       setPreviousThreads(res.data.previousThreads || []);
       
@@ -227,38 +234,38 @@ export default function Viewer() {
     } catch (err) {
       console.error('Failed to load comments:', err);
     }
-  }, []);
+  }, [shareHeaders]);
 
   const fetchApprovalHistory = useCallback(async (dId) => {
     if (!dId) return;
     try {
-      const res = await api.get(`/documents/${dId}/approval/history`, { skipAuthRedirect: true });
+      const res = await api.get(`/documents/${dId}/approval/history`, { skipAuthRedirect: true, headers: shareHeaders });
       setApprovalStatus(res.data.approvalStatus || 'Draft');
       setApprovalHistory(res.data.rounds || []);
     } catch (err) {
       console.error('Failed to load approval history:', err);
     }
-  }, []);
+  }, [shareHeaders]);
 
   const fetchMentionCandidates = useCallback(async (dId) => {
     if (!dId) return;
     try {
-      const res = await api.get(`/documents/${dId}/comments/users-for-mention`, { skipAuthRedirect: true });
+      const res = await api.get(`/documents/${dId}/comments/users-for-mention`, { skipAuthRedirect: true, headers: shareHeaders });
       setMentionCandidates(res.data || []);
     } catch (err) {
       console.error('Failed to load mention candidates:', err);
     }
-  }, []);
+  }, [shareHeaders]);
 
   const fetchRedlines = useCallback(async (dId) => {
     if (!dId) return;
     try {
-      const res = await api.get(`/documents/${dId}/redlines`, { skipAuthRedirect: true });
+      const res = await api.get(`/documents/${dId}/redlines`, { skipAuthRedirect: true, headers: shareHeaders });
       setRedlines(res.data.proposals || []);
     } catch (err) {
       console.error('Failed to load redline proposals:', err);
     }
-  }, []);
+  }, [shareHeaders]);
 
   useEffect(() => {
     if (docId) {
@@ -316,7 +323,7 @@ export default function Viewer() {
       await api.post(`/documents/${docId}/redlines`, {
         ...proposalData,
         versionId: versions.find(v => v.versionNumber === versionNumber)?.id,
-      }, { skipAuthRedirect: true });
+      }, { skipAuthRedirect: true, headers: shareHeaders });
       fetchRedlines(docId);
       setToastMessage('Redline proposal submitted');
     } catch (err) {
@@ -353,7 +360,7 @@ export default function Viewer() {
   const handleAddComment = async (commentData) => {
     if (!docId) return;
     try {
-      const res = await api.post(`/documents/${docId}/comments`, commentData, { skipAuthRedirect: true });
+      const res = await api.post(`/documents/${docId}/comments`, commentData, { skipAuthRedirect: true, headers: shareHeaders });
       fetchComments(docId);
       setActiveCommentId(res.data.id);
       setShowCommentPanel(true);
@@ -389,9 +396,22 @@ export default function Viewer() {
     }
   };
 
-  const handleExportReport = () => {
+  // Fetched rather than opened in a tab, which could not send the access headers
+  const handleExportReport = async () => {
     if (!docId) return;
-    window.open(`/api/documents/${docId}/comments/export`, '_blank');
+    try {
+      const res = await api.get(`/documents/${docId}/comments/export`, {
+        skipAuthRedirect: true, headers: shareHeaders, responseType: 'blob',
+      });
+      const url = URL.createObjectURL(res.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `livepdf-comments-${docId}.${res.data.type.includes('json') ? 'json' : 'pdf'}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      alert('Failed to export comments');
+    }
   };
 
   useSignedUrlRefresh({
@@ -420,7 +440,7 @@ export default function Viewer() {
   if (state === 'password') return (
     <PasswordGate
       token={token}
-      onUnlock={(url, dl, pass, versionsData, documentId, verNum, diff, sw) => { 
+      onUnlock={(url, dl, pass, versionsData, documentId, verNum, diff, sw, ticket, ownerId, commentsAllowed) => { 
         setPdfUrlA(url); 
         setAllowDownload(dl); 
         setShowWatermark(sw || false);
@@ -431,7 +451,9 @@ export default function Viewer() {
         }
         setDocId(documentId);
         setVersionNumber(verNum);
-        setLinkType('protected');
+        setUnlockTicket(ticket || null);
+        setDocOwnerId(ownerId || null);
+        setAllowComments(commentsAllowed ?? true);
         setActiveDiff(diff || null);
         setState('pdf'); 
       }}
@@ -680,6 +702,7 @@ export default function Viewer() {
         previousThreads={previousThreads}
         activeCommentId={activeCommentId}
         onSelectComment={(c) => setActiveCommentId(c.id)}
+        allowComments={allowComments}
         onAddComment={handleAddComment}
         onEditComment={handleEditComment}
         onDeleteComment={handleDeleteComment}

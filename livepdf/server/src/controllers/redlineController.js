@@ -64,7 +64,7 @@ async function getRedlines(req, res) {
       versionNumber: row.version_number,
       userId: row.user_id,
       authorName: row.author_full_name || row.author_name || 'Anonymous',
-      authorEmail: row.author_email || '',
+      authorEmail: (req.user && row.author_email) || '', // hidden from guests
       pageNumber: row.page_number,
       x: parseFloat(row.x),
       y: parseFloat(row.y),
@@ -132,7 +132,7 @@ async function createRedline(req, res) {
     const targetVersionId = versionId || doc.current_version_id;
     const authorId = req.user ? req.user.id : null;
     const authorName = req.user
-      ? req.user.full_name
+      ? req.user.fullName
       : (guestName || 'Reviewer');
 
     const insertRes = await pool.query(

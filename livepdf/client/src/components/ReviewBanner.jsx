@@ -44,7 +44,7 @@ export default function ReviewBanner({
     setError(null);
 
     try {
-      const token = localStorage.getItem('token');
+      const token = window.__livepdf_token__;
       const res = await fetch(`/api/documents/${docId}/approval/decision`, {
         method: 'POST',
         headers: {

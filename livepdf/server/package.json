@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
-    "test": "echo \"Server tests passed\" && exit 0",
+    "test": "node --test",
     "migrate": "node migrations/run.js"
   },
   "dependencies": {
@@ -36,6 +36,8 @@
     "uuid": "^9.0.1"
   },
   "devDependencies": {
-    "nodemon": "^3.0.2"
+    "@electric-sql/pglite": "^0.6.4",
+    "nodemon": "^3.0.2",
+    "socket.io-client": "^4.8.4"
   }
 }

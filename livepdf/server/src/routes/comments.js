@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 const commentsController = require('../controllers/commentsController');
 const auth = require('../middleware/auth');
+const requireDocAccess = require('../middleware/requireDocAccess');
+const { requireCanComment } = requireDocAccess;
 
 // Optional auth helper middleware
 function softAuth(req, res, next) {
@@ -13,12 +15,12 @@ function softAuth(req, res, next) {
 }
 
 // Comment endpoints
-router.get('/', softAuth, commentsController.getComments);
-router.post('/', softAuth, commentsController.createComment);
+router.get('/', softAuth, requireDocAccess, commentsController.getComments);
+router.post('/', softAuth, requireDocAccess, requireCanComment, commentsController.createComment);
 router.patch('/:commentId', auth, commentsController.editComment);
 router.delete('/:commentId', auth, commentsController.deleteComment);
 router.post('/:commentId/resolve', auth, commentsController.resolveComment);
-router.get('/users-for-mention', softAuth, commentsController.getUsersForMention);
-router.get('/export', softAuth, commentsController.exportCommentsPdf);
+router.get('/users-for-mention', softAuth, requireDocAccess, commentsController.getUsersForMention);
+router.get('/export', softAuth, requireDocAccess, commentsController.exportCommentsPdf);
 
 module.exports = router;

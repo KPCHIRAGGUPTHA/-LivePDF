@@ -296,6 +296,7 @@ async function listDocuments(req, res) {
          d.created_at, 
          d.updated_at,
          d.owner_id,
+         d.approval_status,
          v.version_number, 
          v.file_size, 
          v.uploaded_at,
