@@ -1,6 +1,6 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
-const pool = require('./config/db');
+const { canAccessDoc } = require('./utils/docAccess');
 
 let io;
 
@@ -34,27 +34,17 @@ function initSocket(httpServer) {
 
   // ── Connection handler ─────────────────────────────────────────
   io.on('connection', (socket) => {
-    // Client sends: socket.emit('join:doc', { docId, linkType })
-    socket.on('join:doc', async ({ docId, linkType }) => {
-      if (!docId) return;
+    // Client sends: socket.emit('join:doc', { docId, shareToken, unlockTicket })
+    // Access is decided from the database; any linkType sent by the client is ignored.
+    socket.on('join:doc', async (payload) => {
+      const { docId, shareToken, unlockTicket } = payload || {};
+      const user = socket.data.user;
 
-      // For private links — verify user has access
-      if (linkType === 'private') {
-        if (!socket.data.user) {
-          socket.emit('error', { message: 'Authentication required' });
-          return;
-        }
-        const access = await pool.query(
-          `SELECT slr.id FROM share_link_recipients slr
-           JOIN share_links sl ON sl.id = slr.share_link_id
-           WHERE sl.document_id = $1 AND slr.email = $2`,
-          [docId, socket.data.user.email]
-        );
-        if (access.rows.length === 0) {
-          socket.emit('error', { message: 'Access denied' });
-          return;
-        }
+      if (!(await canAccessDoc({ docId, shareToken, unlockTicket, user }))) {
+        socket.emit('error', { message: 'Access denied' });
+        return;
       }
+      if (!socket.connected) return; // left while we were checking
 
       const room = `doc:${docId}`;
       socket.join(room);

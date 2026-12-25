@@ -6,6 +6,7 @@ const { GetObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl: getAWSSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const pool = require('../config/db');
 const { logAudit } = require('../utils/audit');
+const { createUnlockTicket } = require('../utils/docAccess');
 
 function generateToken() {
   // 32 random bytes → 64 character hex string
@@ -381,6 +382,7 @@ async function unlockProtectedLink(req, res) {
       documentId: link.document_id,
       versionNumber: resolvedVersionNum,
       linkType: 'protected',
+      unlockTicket: createUnlockTicket(link.id), // lets the socket join without the password
       diff,
       versions: versionsResult.rows.map(v => ({
         id: v.id,

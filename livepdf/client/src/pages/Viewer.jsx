@@ -66,7 +66,7 @@ export default function Viewer() {
   const [docOwnerId, setDocOwnerId] = useState(null);
   const [versionNumber, setVersionNumber] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
-  const [linkType, setLinkType] = useState('public');
+  const [unlockTicket, setUnlockTicket] = useState(null);
 
   const fetchVersionUrl = async (versionNum) => {
     try {
@@ -116,7 +116,6 @@ export default function Viewer() {
         setDocId(res.data.documentId);
         setDocOwnerId(res.data.ownerId || null);
         setVersionNumber(res.data.versionNumber);
-        setLinkType(res.data.linkType || 'public');
         if (res.data.versions && res.data.versions.length > 0) {
           setVersionA(res.data.versions[0].versionNumber);
         }
@@ -209,7 +208,9 @@ export default function Viewer() {
 
   const { connected, reconnecting, viewerCount, socket } = useSocket({
     docId,
-    linkType,
+    shareToken: token,
+    unlockTicket,
+    password: unlockedPassword,
     currentVersion: versionNumber,
     onDocUpdated: handleDocUpdated,
   });
@@ -420,7 +421,7 @@ export default function Viewer() {
   if (state === 'password') return (
     <PasswordGate
       token={token}
-      onUnlock={(url, dl, pass, versionsData, documentId, verNum, diff, sw) => { 
+      onUnlock={(url, dl, pass, versionsData, documentId, verNum, diff, sw, ticket) => { 
         setPdfUrlA(url); 
         setAllowDownload(dl); 
         setShowWatermark(sw || false);
@@ -431,7 +432,7 @@ export default function Viewer() {
         }
         setDocId(documentId);
         setVersionNumber(verNum);
-        setLinkType('protected');
+        setUnlockTicket(ticket || null);
         setActiveDiff(diff || null);
         setState('pdf'); 
       }}

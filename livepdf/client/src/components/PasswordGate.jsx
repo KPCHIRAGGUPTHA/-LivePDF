@@ -20,7 +20,8 @@ export default function PasswordGate({ token, onUnlock }) {
         res.data.documentId,
         res.data.versionNumber,
         res.data.diff,
-        res.data.showWatermark
+        res.data.showWatermark,
+        res.data.unlockTicket
       );
     } catch (err) {
       setError(err.response?.data?.error || 'Incorrect password');
