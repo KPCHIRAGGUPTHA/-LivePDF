@@ -23,7 +23,7 @@ export default function SubmitForReviewModal({
   async function fetchCandidates() {
     setFetchingUsers(true);
     try {
-      const token = localStorage.getItem('token');
+      const token = window.__livepdf_token__;
       const res = await fetch(`/api/documents/${docId}/comments/users-for-mention`, {
         headers: { Authorization: token ? `Bearer ${token}` : '' },
       });

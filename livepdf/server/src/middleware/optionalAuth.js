@@ -16,8 +16,7 @@ function optionalAuth(req, res, next) {
   const token = authHeader.split(' ')[1];
 
   try {
-    const secret = process.env.JWT_SECRET || 'livepdf_production_fallback_jwt_secret_key_2026';
-    const decoded = jwt.verify(token, secret);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.user = decoded;
   } catch (err) {
     // Token invalid or expired — treat as guest

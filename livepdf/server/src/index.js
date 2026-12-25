@@ -24,6 +24,10 @@ const fs = require('fs');
     }
   }
 });
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET is not set. Set JWT_SECRET or JWT_SECRET_FILE before starting the server.');
+  process.exit(1);
+}
 
 const http = require('http');
 const express = require('express');

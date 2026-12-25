@@ -457,36 +457,6 @@ async function deleteShareLink(req, res) {
   }
 }
 
-async function getLatestVersion(req, res) {
-  const { token } = req.params;
-
-  try {
-    const linkResult = await pool.query(
-      `SELECT sl.document_id, v.id as version_id, v.version_number
-       FROM share_links sl
-       JOIN documents d ON d.id = sl.document_id
-       JOIN versions v ON v.id = d.current_version_id
-       WHERE sl.token = $1`,
-      [token]
-    );
-
-    if (linkResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Link not found' });
-    }
-
-    const row = linkResult.rows[0];
-    const signedUrl = await getSignedPdfUrl(row.version_id, req);
-
-    res.json({
-      versionNumber: row.version_number,
-      signedUrl,
-    });
-  } catch (err) {
-    console.error('Get latest version error:', err);
-    res.status(500).json({ error: 'Server error while fetching latest version' });
-  }
-}
-
 async function logDownload(req, res) {
   const { token } = req.params;
   const { versionNumber } = req.body;
@@ -537,6 +507,5 @@ module.exports = {
   unlockProtectedLink,
   listShareLinks,
   deleteShareLink,
-  getLatestVersion,
   logDownload,
 };

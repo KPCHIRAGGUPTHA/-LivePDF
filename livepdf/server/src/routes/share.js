@@ -4,7 +4,6 @@ const ctrl = require('../controllers/shareController');
 
 // Public — no auth needed (resolver handles its own auth checks internally)
 router.get('/:token',         ctrl.resolveToken);
-router.get('/:token/latest',  ctrl.getLatestVersion);
 router.post('/:token/unlock', ctrl.unlockProtectedLink);
 router.post('/:token/download', ctrl.logDownload);
 

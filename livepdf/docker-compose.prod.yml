@@ -47,7 +47,7 @@ services:
       - DB_NAME=livepdf
       - DB_USER=${DB_USER:-postgres}
       - DB_PASSWORD=${DB_PASSWORD:-postgres}
-      - JWT_SECRET=${JWT_SECRET:-livepdf_production_fallback_jwt_secret_key_2026}
+      - JWT_SECRET=${JWT_SECRET:?must be set}
       - REDIS_URL=redis://redis:6379
       - CLIENT_URL=${CLIENT_URL:-https://live-pdf.duckdns.org}
       - DIFF_SERVICE_URL=http://python-diff:8001
