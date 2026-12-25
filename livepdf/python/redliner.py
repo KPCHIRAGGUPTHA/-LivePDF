@@ -51,7 +51,7 @@ def apply_redlines(s3_key: str, proposals: List[Dict[str, Any]]) -> bytes:
         rect = fitz.Rect(x, y, x + width, y + height)
 
         # 1. Add redaction annotation over original text (fill with white background)
-        page.add_redaction_annot(rect, fill=(1, 1, 1))
+        page.add_redact_annot(rect, fill=(1, 1, 1))
         page.apply_redactions()
 
         # 2. If it's a replacement proposal, write in the proposed text

@@ -138,6 +138,7 @@ before(async () => {
   app.use('/api/comments', require('../src/routes/comments'));
   app.use('/api/documents/:docId/redlines', require('../src/routes/redlines'));
   app.use('/api/documents/:docId/approval', require('../src/routes/approvals'));
+  app.use('/api/documents', require('../src/routes/documents'));
   await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
   url = `http://127.0.0.1:${server.address().port}`;
 });
@@ -308,6 +309,12 @@ test('expired links, and public links under review, do not open comments', async
   await assertAllowed(comments, { link });
   await db.query(`UPDATE documents SET approval_status = 'Pending Review' WHERE id = $1`, [docId]);
   await assertDenied(comments, { link });
+});
+
+test('the document list includes the approval status the dashboard shows', async () => {
+  await db.query(`UPDATE documents SET approval_status = 'Approved' WHERE id = $1`, [docId]);
+  const { body } = await request('/api/documents', { user: owner });
+  assert.equal(body.find((d) => d.id === docId).approval_status, 'Approved');
 });
 
 test('an unknown document looks the same as a forbidden one', async () => {

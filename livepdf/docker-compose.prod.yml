@@ -108,7 +108,7 @@ services:
       - PORT=8001
     restart: always
     volumes:
-      - uploads-data:/app/uploads
+      - uploads-data:/server/uploads # where extractor.py looks
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8001/health || exit 1"]
       interval: 15s
