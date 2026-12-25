@@ -132,7 +132,7 @@ async function createRedline(req, res) {
     const targetVersionId = versionId || doc.current_version_id;
     const authorId = req.user ? req.user.id : null;
     const authorName = req.user
-      ? req.user.full_name
+      ? req.user.fullName
       : (guestName || 'Reviewer');
 
     const insertRes = await pool.query(

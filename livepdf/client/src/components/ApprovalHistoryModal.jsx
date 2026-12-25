@@ -20,7 +20,7 @@ export default function ApprovalHistoryModal({
     setLoading(true);
     setError(null);
     try {
-      const token = localStorage.getItem('token');
+      const token = window.__livepdf_token__;
       const res = await fetch(`/api/documents/${docId}/approval/history`, {
         headers: { Authorization: token ? `Bearer ${token}` : '' },
       });

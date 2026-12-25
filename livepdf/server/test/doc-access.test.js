@@ -27,12 +27,13 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: p
 
 let server, url, owner, member, recipient, stranger, docId;
 
-const login = (user) => jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET);
+// Same claims as signToken in authController.
+const login = (user) => jwt.sign({ id: user.id, email: user.email, fullName: user.full_name }, process.env.JWT_SECRET);
 
 async function addUser(email) {
   const { rows } = await db.query(
-    `INSERT INTO users (email, password_hash, full_name) VALUES ($1, 'x', 'Test') RETURNING id, email`,
-    [email]
+    `INSERT INTO users (email, password_hash, full_name) VALUES ($1, 'x', $2) RETURNING id, email, full_name`,
+    [email, email.split('@')[0]]
   );
   return rows[0];
 }
@@ -215,6 +216,27 @@ test('owner and organisation members need no share link', async () => {
   await assertDenied(comments, { user: member });
   await db.query('INSERT INTO organisation_documents (organisation_id, document_id) VALUES ($1, $2)', [org.rows[0].id, docId]);
   await assertAllowed(comments, { user: member });
+});
+
+test('comments and redlines from a logged-in user carry their name', async () => {
+  for (const target of [guestRoutes['POST comments'], guestRoutes['POST redlines']]) {
+    const res = await call(target, { user: owner });
+    assert.equal(res.status, 201, res.text);
+    assert.equal(res.body.authorName, 'owner');
+  }
+});
+
+test('approval notifications name the submitter and the reviewer', async () => {
+  const link = await addLink('private', { emails: [recipient.email] });
+  const submit = await call({ route: '/approval/submit', method: 'POST', body: { reviewerIds: [recipient.id] } }, { user: owner });
+  assert.equal(submit.status, 200, submit.text);
+  await assertAllowed(history, { user: recipient, link });
+  const decision = await call({ route: '/approval/decision', method: 'POST', body: { decision: 'approved' } }, { user: recipient, link });
+  assert.equal(decision.status, 200, decision.text);
+  assert.equal(decision.body.approvalStatus, 'Approved');
+  const { rows } = await db.query('SELECT user_id, message FROM notifications WHERE document_id = $1', [docId]);
+  assert.match(rows.find((r) => r.user_id === recipient.id).message, /^owner submitted/);
+  assert.match(rows.find((r) => r.user_id === owner.id).message, /^recipient approved/);
 });
 
 test('protected link: comments need the ticket from a correct unlock', async () => {

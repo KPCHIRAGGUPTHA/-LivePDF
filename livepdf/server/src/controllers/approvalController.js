@@ -54,7 +54,7 @@ async function submitForApproval(req, res) {
       );
 
       // Send notification to reviewer
-      const notificationMsg = `${req.user.full_name} submitted "${doc.title}" for your approval.`;
+      const notificationMsg = `${req.user.fullName} submitted "${doc.title}" for your approval.`;
       await pool.query(
         `INSERT INTO notifications (user_id, document_id, message) VALUES ($1, $2, $3)`,
         [reviewerId, docId, notificationMsg]
@@ -165,7 +165,7 @@ async function submitDecision(req, res) {
     const humanDecision = decision === 'changes_requested' ? 'requested changes on' : `${decision} your document`;
     await pool.query(
       `INSERT INTO notifications (user_id, document_id, message) VALUES ($1, $2, $3)`,
-      [doc.owner_id, docId, `${req.user.full_name} ${humanDecision} "${doc.title}".`]
+      [doc.owner_id, docId, `${req.user.fullName} ${humanDecision} "${doc.title}".`]
     );
 
     logAudit(req, docId, `approval_${decision}`, { round, decision, feedback }).catch(console.error);
@@ -175,7 +175,7 @@ async function submitDecision(req, res) {
       docId,
       approvalStatus: newDocStatus,
       reviewerId: req.user.id,
-      reviewerName: req.user.full_name,
+      reviewerName: req.user.fullName,
       decision,
       round,
     });
