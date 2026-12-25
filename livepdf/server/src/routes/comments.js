@@ -3,6 +3,7 @@ const router = express.Router({ mergeParams: true });
 const commentsController = require('../controllers/commentsController');
 const auth = require('../middleware/auth');
 const requireDocAccess = require('../middleware/requireDocAccess');
+const { requireCanComment } = requireDocAccess;
 
 // Optional auth helper middleware
 function softAuth(req, res, next) {
@@ -15,7 +16,7 @@ function softAuth(req, res, next) {
 
 // Comment endpoints
 router.get('/', softAuth, requireDocAccess, commentsController.getComments);
-router.post('/', softAuth, requireDocAccess, commentsController.createComment);
+router.post('/', softAuth, requireDocAccess, requireCanComment, commentsController.createComment);
 router.patch('/:commentId', auth, commentsController.editComment);
 router.delete('/:commentId', auth, commentsController.deleteComment);
 router.post('/:commentId/resolve', auth, commentsController.resolveComment);

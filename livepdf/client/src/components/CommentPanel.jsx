@@ -9,6 +9,7 @@ export default function CommentPanel({
   previousThreads = [],
   activeCommentId,
   onSelectComment,
+  allowComments = true,
   onAddComment,
   onEditComment,
   onDeleteComment,
@@ -409,7 +410,7 @@ export default function CommentPanel({
                 )}
 
                 {/* Reply Input Box */}
-                <div style={{ marginTop: '10px', position: 'relative' }}>
+                <div style={{ marginTop: '10px', position: 'relative', display: allowComments ? 'block' : 'none' }}>
                   <div style={{ display: 'flex', gap: '6px' }}>
                     <input
                       type="text"

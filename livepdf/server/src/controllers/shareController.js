@@ -125,7 +125,7 @@ async function resolveToken(req, res) {
   try {
     // 1. Find the share link
     const linkResult = await pool.query(
-      `SELECT sl.*, d.current_version_id, d.title, d.approval_status
+      `SELECT sl.*, d.current_version_id, d.title, d.approval_status, d.owner_id
        FROM share_links sl
        JOIN documents d ON d.id = sl.document_id
        WHERE sl.token = $1`,
@@ -257,6 +257,7 @@ async function resolveToken(req, res) {
       allowComments: link.allow_comments ?? true,
       approvalStatus: link.approval_status || 'Draft',
       documentId: link.document_id,
+      ownerId: link.owner_id,
       versionNumber: resolvedVersionNum,
       linkType: link.link_type,
       diff,
@@ -284,7 +285,7 @@ async function unlockProtectedLink(req, res) {
 
   try {
     const linkResult = await pool.query(
-      `SELECT sl.*, d.current_version_id, d.title
+      `SELECT sl.*, d.current_version_id, d.title, d.owner_id
        FROM share_links sl
        JOIN documents d ON d.id = sl.document_id
        WHERE sl.token = $1 AND sl.link_type = 'protected'`,
@@ -379,7 +380,9 @@ async function unlockProtectedLink(req, res) {
       title: link.title,
       allowDownload: link.allow_download,
       showWatermark: link.show_watermark,
+      allowComments: link.allow_comments ?? true,
       documentId: link.document_id,
+      ownerId: link.owner_id,
       versionNumber: resolvedVersionNum,
       linkType: 'protected',
       unlockTicket: createUnlockTicket(link.id), // lets the socket join without the password

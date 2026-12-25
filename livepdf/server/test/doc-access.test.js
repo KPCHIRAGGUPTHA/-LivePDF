@@ -61,12 +61,12 @@ async function addDoc() {
   return doc;
 }
 
-async function addLink(type, { expiresAt = null, password = null, emails = [], doc = docId } = {}) {
+async function addLink(type, { expiresAt = null, password = null, emails = [], doc = docId, allowComments = true } = {}) {
   const token = crypto.randomBytes(32).toString('hex');
   const { rows } = await db.query(
-    `INSERT INTO share_links (document_id, token, link_type, password_hash, expires_at, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-    [doc, token, type, password && bcrypt.hashSync(password, 4), expiresAt, owner.id]
+    `INSERT INTO share_links (document_id, token, link_type, password_hash, expires_at, created_by, allow_comments)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [doc, token, type, password && bcrypt.hashSync(password, 4), expiresAt, owner.id, allowComments]
   );
   for (const email of emails) {
     await db.query('INSERT INTO share_link_recipients (share_link_id, email) VALUES ($1, $2)', [rows[0].id, email]);
@@ -90,7 +90,7 @@ const redline = { method: 'POST', body: { originalText: 'old', proposedText: 'ne
 const guestRoutes = {
   'GET comments': { route: '/comments', ok: 200, shows: 'secret note' },
   'POST comments': { route: '/comments', ...comment, ok: 201, shows: 'hello' },
-  'GET users-for-mention': { route: '/comments/users-for-mention', ok: 200, shows: 'owner@example.com' },
+  'GET users-for-mention': { route: '/comments/users-for-mention', ok: 200, shows: '"fullName":"owner"' },
   'GET comments/export': { route: '/comments/export', ok: 200, shows: 'secret feedback' },
   'GET redlines': { route: '/redlines', ok: 200, shows: 'secret clause' },
   'POST redlines': { route: '/redlines', ...redline, ok: 201, shows: 'old' },
@@ -135,6 +135,7 @@ before(async () => {
   app.use(express.json());
   app.use('/api/share', require('../src/routes/share'));
   app.use('/api/documents/:docId/comments', require('../src/routes/comments'));
+  app.use('/api/comments', require('../src/routes/comments'));
   app.use('/api/documents/:docId/redlines', require('../src/routes/redlines'));
   app.use('/api/documents/:docId/approval', require('../src/routes/approvals'));
   await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
@@ -237,6 +238,58 @@ test('approval notifications name the submitter and the reviewer', async () => {
   const { rows } = await db.query('SELECT user_id, message FROM notifications WHERE document_id = $1', [docId]);
   assert.match(rows.find((r) => r.user_id === recipient.id).message, /^owner submitted/);
   assert.match(rows.find((r) => r.user_id === owner.id).message, /^recipient approved/);
+});
+
+test('only the author can edit a comment, and nobody can edit a guest comment', async () => {
+  const link = await addLink('public');
+  const edit = (id, user) => request(`/api/comments/${id}`, { method: 'PATCH', body: { content: 'changed' }, user });
+  const guest = await call(guestRoutes['POST comments'], { link });
+  assert.equal((await edit(guest.body.id, stranger)).status, 403);
+  assert.equal((await edit(guest.body.id, owner)).status, 403);
+  const own = await call(guestRoutes['POST comments'], { user: stranger, link });
+  assert.equal((await edit(own.body.id, recipient)).status, 403);
+  assert.equal((await edit(own.body.id, stranger)).status, 200);
+  const { rows } = await db.query('SELECT content FROM comments WHERE id = $1', [guest.body.id]);
+  assert.equal(rows[0].content, 'hello');
+});
+
+test('a link with comments off can read but not post comments or redlines', async () => {
+  const pub = await addLink('public', { allowComments: false });
+  const priv = await addLink('private', { allowComments: false, emails: [recipient.email] });
+  const prot = await addLink('protected', { allowComments: false, password: 'pw' });
+  const { body } = await request(`/api/share/${prot.token}/unlock`, { method: 'POST', body: { password: 'pw' } });
+  assert.equal(body.allowComments, false);
+  const viewers = [{ link: pub }, { link: pub, user: stranger }, { link: priv, user: recipient }, { link: prot, ticket: body.unlockTicket }];
+  for (const viewer of viewers) {
+    await assertAllowed(guestRoutes['GET comments'], viewer);
+    await assertDenied(guestRoutes['POST comments'], viewer);
+    await assertDenied(guestRoutes['POST redlines'], viewer);
+  }
+  await assertAllowed(guestRoutes['POST comments'], { user: owner, link: pub });
+});
+
+test('guests see names but no email addresses; logged-in viewers still see them', async () => {
+  const link = await addLink('public');
+  await addLink('private', { emails: [recipient.email] });
+  for (const name of ['GET comments', 'GET users-for-mention', 'GET comments/export', 'GET redlines']) {
+    const guest = await call(guestRoutes[name], { link });
+    assert.equal(guest.status, 200);
+    assert.ok(!guest.text.includes('@example.com'), name);
+    const loggedIn = await call(guestRoutes[name], { link, user: recipient });
+    assert.ok(loggedIn.text.includes('owner@example.com'), name);
+  }
+});
+
+test('share responses name the owner, who can decide on redlines; others cannot', async () => {
+  const pub = await addLink('public');
+  const prot = await addLink('protected', { password: 'pw' });
+  assert.equal((await request(`/api/share/${pub.token}`)).body.ownerId, owner.id);
+  const unlocked = await request(`/api/share/${prot.token}/unlock`, { method: 'POST', body: { password: 'pw' } });
+  assert.equal(unlocked.body.ownerId, owner.id);
+  const { body } = await call(guestRoutes['POST redlines'], { link: pub });
+  const decide = { route: `/redlines/${body.id}/decision`, method: 'PATCH', body: { decision: 'accepted' } };
+  assert.equal((await call(decide, { user: stranger, link: pub })).status, 403);
+  assert.equal((await call(decide, { user: owner })).status, 200);
 });
 
 test('protected link: comments need the ticket from a correct unlock', async () => {

@@ -440,7 +440,7 @@ export default function Viewer() {
   if (state === 'password') return (
     <PasswordGate
       token={token}
-      onUnlock={(url, dl, pass, versionsData, documentId, verNum, diff, sw, ticket) => { 
+      onUnlock={(url, dl, pass, versionsData, documentId, verNum, diff, sw, ticket, ownerId, commentsAllowed) => { 
         setPdfUrlA(url); 
         setAllowDownload(dl); 
         setShowWatermark(sw || false);
@@ -452,6 +452,8 @@ export default function Viewer() {
         setDocId(documentId);
         setVersionNumber(verNum);
         setUnlockTicket(ticket || null);
+        setDocOwnerId(ownerId || null);
+        setAllowComments(commentsAllowed ?? true);
         setActiveDiff(diff || null);
         setState('pdf'); 
       }}
@@ -700,6 +702,7 @@ export default function Viewer() {
         previousThreads={previousThreads}
         activeCommentId={activeCommentId}
         onSelectComment={(c) => setActiveCommentId(c.id)}
+        allowComments={allowComments}
         onAddComment={handleAddComment}
         onEditComment={handleEditComment}
         onDeleteComment={handleDeleteComment}

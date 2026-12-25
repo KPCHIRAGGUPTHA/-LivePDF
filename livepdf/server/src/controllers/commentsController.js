@@ -74,7 +74,7 @@ async function getComments(req, res) {
       versionNumber: row.version_number,
       userId: row.user_id,
       authorName: row.author_full_name || row.author_name || 'Anonymous',
-      authorEmail: row.author_email || '',
+      authorEmail: (req.user && row.author_email) || '', // hidden from guests
       pageNumber: row.page_number,
       x: parseFloat(row.x),
       y: parseFloat(row.y),
@@ -260,8 +260,8 @@ async function editComment(req, res) {
 
     const comment = commentRes.rows[0];
 
-    // Check ownership of comment
-    if (comment.user_id && req.user && comment.user_id !== req.user.id) {
+    // Guest comments have no author id, so nobody can prove they wrote one
+    if (!comment.user_id || comment.user_id !== req.user.id) {
       return res.status(403).json({ error: 'You can only edit your own comments' });
     }
 
@@ -426,7 +426,7 @@ async function getUsersForMention(req, res) {
     res.json(result.rows.map(u => ({
       id: u.id,
       fullName: u.full_name,
-      email: u.email,
+      email: req.user ? u.email : '', // hidden from guests
     })));
   } catch (err) {
     console.error('Error getting users for mention:', err);
@@ -483,7 +483,7 @@ async function exportCommentsPdf(req, res) {
       })),
       approvals: approvalsRes.rows.map(r => ({
         reviewerName: r.reviewer_name,
-        reviewerEmail: r.reviewer_email,
+        reviewerEmail: req.user ? r.reviewer_email : '', // hidden from guests
         status: r.status,
         feedback: r.feedback,
         round: r.round,
