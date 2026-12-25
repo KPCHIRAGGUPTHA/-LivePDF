@@ -5,9 +5,9 @@
 
 # Local environment variables and secrets
 .env
-server/.env
-client/.env
-python/.env
+livepdf/server/.env
+livepdf/client/.env
+livepdf/python/.env
 
 # Python virtual environment and cache files
 **/venv/
@@ -16,7 +16,7 @@ python/.env
 *.pyc
 
 # Local uploads directories
-server/uploads/
+livepdf/server/uploads/
 
 # IDE config files
 .vscode/
